@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>알림 생성기 (Multi-Page Ver)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&family=Nanum+Myeongjo:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --phone-border: #111;
+            --noti-bg: rgba(255, 255, 255, 0.15);
+            --system-bg: rgba(255, 59, 48, 0.2);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-color);
+            color: #ddd;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            max-width: 1400px;
+            width: 100%;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* 왼쪽 컨트롤 패널 */
+        .controls {
+            flex: 1;
+            min-width: 320px;
+            max-width: 450px;
+            position: sticky;
+            top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: fit-content;
+        }
+
+        .panel {
+            background: #2d2d2d;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        h2 { margin-bottom: 15px; font-size: 1.1rem; border-bottom: 1px solid #444; padding-bottom: 10px; color: #fff; }
+        textarea {
+            width: 100%;
+            height: 120px;
+            background: #1a1a1a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            resize: vertical;
+            font-size: 0.85rem;
+            font-family: monospace;
+        }
+
+        button {
+            background: #007aff;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            width: 100%;
+            font-size: 0.95rem;
+        }
+        button:hover { background: #0063d1; }
+        button.secondary { background: #444; }
+        button.secondary:hover { background: #555; }
+
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        select, input[type="text"] {
+            width: 100%; padding: 8px; background: #1a1a1a; border: 1px solid #444; color: white; border-radius: 4px;
+        }
+
+        /* 오른쪽 미리보기 영역 (여러 폰 화면 배치) */
+        .preview-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            flex: 2;
+        }
+
+        /* 개별 스마트폰 컨테이너 */
+        .phone-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .phone-screen {
+            width: 360px;
+            height: 780px; /* 고정 높이 */
+            background-color: #000;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            border: 12px solid var(--phone-border);
+            border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            padding: 40px 18px;
+            overflow: hidden; 
+        }
+
+        /* 상단 상태바 & 시계 */
+        .status-bar {
+            position: absolute;
+            top: 12px; left: 0; width: 100%; padding: 0 25px;
+            display: flex; justify-content: space-between;
+            color: white; font-size: 12px; font-weight: bold; z-index: 10;
+        }
+        .lock-clock {
+            text-align: center; color: white; margin-top: 20px; margin-bottom: 25px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .lock-time { font-size: 3.5rem; font-weight: 300; line-height: 1; }
+        .lock-date { font-size: 1rem; font-weight: 400; margin-top: 5px; opacity: 0.9; }
+
+        /* 알림 리스트 */
+        .notification-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
+        /* 알림 아이템 */
+        .noti-item {
+            background: var(--noti-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 16px;
+            padding: 12px 15px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .noti-item.system { background: var(--system-bg); border-color: rgba(255,59,48,0.4); }
+
+        .noti-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: rgba(255,255,255,0.8); margin-bottom: 2px; }
+        .noti-icon-area { display: flex; align-items: center; gap: 6px; }
+        .noti-app-name { font-weight: 600; }
+        .noti-content { font-size: 0.9rem; line-height: 1.35; }
+        .noti-title { font-weight: 700; margin-bottom: 2px; }
+        .noti-body { opacity: 0.95; white-space: pre-wrap; word-break: break-all; }
+
+        .icon-img { width: 18px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+        .bg-green { background: #34c759; }
+        .bg-yellow { background: #ffcc00; color: black; }
+        .bg-red { background: #ff3b30; }
+        .bg-blue { background: #007aff; }
+
+        /* 페이지 번호 태그 */
+        .page-tag {
+            color: #888; font-size: 0.9rem; font-weight: bold;
+        }
+        .dn-btn {
+            background: #333; padding: 8px; font-size: 0.8rem; margin-top: 0;
+        }
+        .dn-btn:hover { background: #444; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls">
+        <div class="panel">
+            <h2>🤖 1. 프롬프트 복사</h2>
+            <textarea id="ai-prompt" readonly>
+[OOC:현재 RP를 잠시 중단한다. 하단 내용을 숙지하여 {{char}}와 {{user}}의 관계성을 반영하여 상황을 출력한다.
+
+[System Command: Activate "Missed Notification" Mode]
+1. 상황: {{user}} 연락 두절. {{char}}의 집착/공포/분노 상황.
+2. 형식: 오직 [알림유형/표시이름/내용/시간] 만 출력.
+3. 구성: 안부 -> 추궁 -> 위치추적/협박 -> 실시간 침입(시스템 알림).
+4. **중요: 알림 갯수는 5개 이상 넉넉하게 출력할 것.**
+5. 편의성: 코드 블록 안에 출력.
+
+예시:
+[부재중 전화/{{char}}/(2통)/오후 2:00]
+[문자/{{char}}/회의 중이십니까?/오후 2:05]
+[시스템/Smart Home/도어락 해제/오후 2:30]
+... (계속)
+]</textarea>
+            <button onclick="copyPrompt()" class="secondary">📋 프롬프트 복사</button>
+        </div>
+
+        <div class="panel">
+            <h2>📥 2. 데이터 입력</h2>
+            <textarea id="raw-data" placeholder="[부재중 전화/이름/내용/시간] 형식을 붙여넣으세요."></textarea>
+            <button onclick="renderAll()">📲 생성하기 (5개씩 분할)</button>
+        </div>
+
+        <div class="panel">
+            <h2>🎨 3. 디자인 설정</h2>
+            <div class="options">
+                <div>
+                    <label style="display:block;margin-bottom:5px">폰트</label>
+                    <select id="font-select" onchange="updateStyles()">
+                        <option value="'Noto Sans KR', sans-serif">노토 산스</option>
+                        <option value="'Nanum Myeongjo', serif">나눔 명조</option>
+                        <option value="'Gowun Dodum', sans-serif">고운 돋움</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;margin-bottom:5px">배경</label>
+                    <select id="bg-select" onchange="updateStyles()">
+                        <option value="black">블랙 (공포)</option>
+                        <option value="blur">흐림 (감성)</option>
+                        <option value="custom">URL 직접입력</option>
+                    </select>
+                </div>
+            </div>
+            <input type="text" id="bg-url" placeholder="이미지 URL" style="margin-top:10px; display:none;" oninput="updateStyles()">
+            
+            <hr style="border: 0; border-top: 1px solid #444; margin: 15px 0;">
+            <button onclick="downloadAll()" style="background: #34c759;">💾 모든 페이지 저장하기</button>
+        </div>
+    </div>
+
+    <div id="preview-area" class="preview-area">
+        <div class="phone-wrapper">
+            <div class="page-tag">Page 1</div>
+            <div class="phone-screen" id="demo-screen">
+                <div class="status-bar"><span>SKT</span><span>12%</span></div>
+                <div class="lock-clock">
+                    <div class="lock-date">Example</div>
+                    <div class="lock-time">00:00</div>
+                </div>
+                <div class="notification-list">
+                    <div class="noti-item">
+                        <div class="noti-header">
+                            <div class="noti-icon-area"><div class="icon-img bg-gray">ℹ️</div>INFO</div>
+                            <span>Now</span>
+                        </div>
+                        <div class="noti-content">
+                            <div class="noti-title">안내</div>
+                            <div class="noti-body">왼쪽에 데이터를 입력하면 5개씩 자동으로 나뉘어 표시됩니다.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 전역 변수: 현재 파싱된 알림 데이터 배열
+    let allNotifications = [];
+
+    function copyPrompt() {
+        document.getElementById("ai-prompt").select();
+        document.execCommand("copy");
+        alert("복사완료!");
+    }
+
+    // 1. 데이터 파싱 및 렌더링 시작
+    function renderAll() {
+        const input = document.getElementById('raw-data').value;
+        const lines = input.split('\n').filter(line => line.trim() !== '');
+        
+        allNotifications = []; // 초기화
+
+        // 파싱 로직
+        lines.forEach(line => {
+            const cleanLine = line.replace(/^\[|\]$/g, '');
+            const parts = cleanLine.split('/');
+            if (parts.length >= 3) {
+                allNotifications.push({
+                    type: parts[0].trim(),
+                    name: parts[1].trim(),
+                    content: parts.slice(2, parts.length - 1).join('/').trim(),
+                    time: parts[parts.length - 1].trim()
+                });
+            }
+        });
+
+        drawPhones(); // 화면 그리기 호출
+    }
+
+    // 2. 화면 그리기 (5개씩 끊어서)
+    function drawPhones() {
+        const previewArea = document.getElementById('preview-area');
+        previewArea.innerHTML = ''; // 기존 화면 클리어
+
+        if (allNotifications.length === 0) return;
+
+        // 5개씩 청크(Chunk)로 나누기
+        const chunkSize = 5;
+        for (let i = 0; i < allNotifications.length; i += chunkSize) {
+            const chunk = allNotifications.slice(i, i + chunkSize);
+            const pageNum = (i / chunkSize) + 1;
+            
+            // 폰 껍데기 생성
+            const wrapper = document.createElement('div');
+            wrapper.className = 'phone-wrapper';
+            
+            wrapper.innerHTML = `
+                <div class="page-tag">Page ${pageNum}</div>
+                <div class="phone-screen" id="screen-${pageNum}">
+                    <div class="status-bar">
+                        <span>SKT</span><span>🔋 ${Math.max(10, 100 - (pageNum * 5))}%</span>
+                    </div>
+                    <div class="lock-clock">
+                        <div class="lock-date">11월 24일</div>
+                        <div class="lock-time">${chunk[chunk.length-1].time.split(' ')[1] || '00:00'}</div>
+                    </div>
+                    <div class="notification-list" id="list-${pageNum}"></div>
+                </div>
+                <button class="dn-btn" onclick="downloadOne('screen-${pageNum}')">⬇️ 이 장만 저장</button>
+            `;
+
+            previewArea.appendChild(wrapper);
+
+            // 알림 채워넣기
+            const listContainer = wrapper.querySelector(`#list-${pageNum}`);
+            chunk.forEach(noti => {
+                listContainer.appendChild(createNotiElement(noti));
+            });
+        }
+        updateStyles(); // 스타일 적용
+    }
+
+    // 개별 알림 DOM 생성
+    function createNotiElement(data) {
+        let icon = '💬', appName = '메시지', color = 'bg-green', isSys = false;
+        
+        if (data.type.includes('전화') || data.type.includes('부재중')) {
+            icon = '📞'; appName = '전화'; color = 'bg-green';
+        } else if (data.type.includes('카톡')) {
+            icon = '💬'; appName = '카카오톡'; color = 'bg-yellow';
+        } else if (data.type.includes('시스템') || data.type.includes('경고')) {
+            icon = '⚠️'; appName = 'SYSTEM'; color = 'bg-red'; isSys = true;
+        } else if (data.type.includes('문자')) {
+            icon = '✉️'; appName = '문자'; color = 'bg-green';
+        }
+
+        const item = document.createElement('div');
+        item.className = `noti-item ${isSys ? 'system' : ''}`;
+        item.innerHTML = `
+            <div class="noti-header">
+                <div class="noti-icon-area">
+                    <div class="icon-img ${color}">${icon}</div>
+                    <span class="noti-app-name">${appName}</span>
+                </div>
+                <span>${data.time}</span>
+            </div>
+            <div class="noti-content">
+                <div class="noti-title">${data.name}</div>
+                <div class="noti-body">${data.content}</div>
+            </div>
+        `;
+        return item;
+    }
+
+    // 3. 스타일 업데이트 (모든 폰 화면에 적용)
+    function updateStyles() {
+        const font = document.getElementById('font-select').value;
+        const bgType = document.getElementById('bg-select').value;
+        const customUrl = document.getElementById('bg-url').value;
+        const screens = document.querySelectorAll('.phone-screen');
+        const urlInput = document.getElementById('bg-url');
+
+        urlInput.style.display = (bgType === 'custom') ? 'block' : 'none';
+
+        screens.forEach(screen => {
+            screen.style.fontFamily = font;
+            if (bgType === 'black') {
+                screen.style.backgroundImage = 'none';
+                screen.style.backgroundColor = '#000';
+            } else if (bgType === 'blur') {
+                screen.style.backgroundImage = 'url(https://images.unsplash.com/photo-1516483638261-f4dbaf036963?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80)';
+            } else if (bgType === 'custom' && customUrl) {
+                screen.style.backgroundImage = `url(${customUrl})`;
+            }
+        });
+    }
+
+    // 4. 저장 기능
+    function downloadOne(id) {
+        html2canvas(document.getElementById(id), { scale: 2, backgroundColor:null }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `notification_${id}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        });
+    }
+
+    async function downloadAll() {
+        const screens = document.querySelectorAll('.phone-screen');
+        for (let i = 0; i < screens.length; i++) {
+            await html2canvas(screens[i], { scale: 2, backgroundColor:null }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `noti_page_${i+1}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+            // 브라우저 부하 방지용 짧은 딜레이
+            await new Promise(r => setTimeout(r, 300));
+        }
+    }
+</script>
+
+</body>
+</html>
